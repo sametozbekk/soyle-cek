@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Söyle, çek">
+<meta name="theme-color" content="#1d0607">
+<title>Söyle, çek</title>
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' fill='%231d0607'/%3E%3Ccircle cx='90' cy='90' r='52' fill='%23e2231a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1d0607;--deep:#120304;--paper:#f6f3ee;--dim:#c9b3b0;--red:#e2231a;--line:#4a1a1b;--top:env(safe-area-inset-top);--bot:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--paper);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--paper);outline-offset:3px}
+.hide{display:none!important}
+nav{position:fixed;z-index:5;top:0;left:0;right:0;display:flex;gap:6px;justify-content:center;padding:calc(var(--top) + 10px) 12px 10px;background:linear-gradient(#000a,#0000)}
+nav button{background:rgba(0,0,0,.45);border:1px solid var(--line);border-radius:999px;padding:8px 16px;min-height:44px}
+nav button[aria-current=page]{background:var(--paper);color:var(--deep);font-weight:600;border-color:var(--paper)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<nav>
+  <button type="button" data-v="cek" aria-current="page">Çek</button>
+  <button type="button" data-v="sergi">Sergi</button>
+  <button type="button" data-v="arsiv">Arşiv</button>
+</nav>
+
+<style>
+#cek{position:fixed;inset:0;background:#000}
+#cam{width:100%;height:100%;object-fit:cover;display:block}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .35s}
+#flash.on{opacity:.85;transition:none}
+#said{position:absolute;left:0;right:0;bottom:calc(var(--bot) + 190px);text-align:center;font-weight:800;font-size:clamp(34px,9vw,56px);line-height:1.05;padding:0 20px;text-shadow:0 2px 18px #000}
+#bar{position:absolute;left:0;right:0;bottom:0;padding:16px 20px calc(var(--bot) + 22px);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;background:linear-gradient(#0000,#000c)}
+#go{width:96px;height:96px;border-radius:50%;border:5px solid var(--paper);background:var(--red);color:var(--paper);font-weight:800;font-size:15px}
+#go.on{animation:pulse 1.4s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(226,35,26,.7)}100%{box-shadow:0 0 0 30px rgba(226,35,26,0)}}
+#last{justify-self:start;display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;text-align:left}
+#last img{width:56px;height:56px;object-fit:cover;border-radius:8px;border:2px solid var(--paper)}
+#last span{font-size:14px;font-weight:600;max-width:9ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#last.ghost{visibility:hidden}
+#flip{justify-self:end;background:rgba(0,0,0,.45);border:1px solid var(--line);border-radius:999px;min-height:44px;padding:0 14px}
+#intro{position:absolute;inset:0;display:grid;place-content:center;gap:16px;padding:90px 28px 40px;text-align:center;background:var(--bg)}
+#intro h1{font-size:clamp(40px,11vw,56px);line-height:1.05;margin:0}
+#intro h1 span{color:var(--red)}
+#intro p{color:var(--dim);margin:0 auto;max-width:34ch}
+#start{justify-self:center;margin-top:10px;min-height:56px;padding:0 28px;border-radius:999px;border:0;background:var(--red);font-weight:800;font-size:18px}
+#err{color:var(--paper)!important}
+</style>
+<section id="cek">
+  <video id="cam" playsinline muted autoplay></video>
+  <div id="flash"></div>
+  <p id="said"></p>
+  <div id="bar">
+    <button id="last" type="button" class="ghost" aria-label="Son fotoğraf"><img alt=""><span></span></button>
+    <button id="go" type="button" aria-pressed="false">Dinle</button>
+    <button id="flip" type="button">Çevir</button>
+  </div>
+  <div id="intro">
+    <h1>Söyle<span>,</span> çek</h1>
+    <p>Kamerayı bir yere doğrultun ve bir kelime söyleyin. Konuşmaya başladığınız an fotoğraf çekilir, söylediğiniz kelime fotoğrafın içine yazılır.</p>
+    <button id="start" type="button">Kamerayı ve mikrofonu aç</button>
+    <p id="err" role="status"></p>
+  </div>
+</section>
+
+<style>
+#sergi{min-height:100%;display:grid;grid-template-rows:1fr auto;padding-top:calc(var(--top) + 64px)}
+#idle{display:grid;place-items:center;align-content:center;gap:20px;padding:20px;text-align:center}
+#listen{width:140px;height:140px;border-radius:50%;border:0;background:var(--red);font-weight:800;font-size:18px}
+#listen.on{animation:pulse 1.4s ease-out infinite}
+#live{font-size:clamp(32px,8vw,52px);font-weight:800;line-height:1.05;min-height:1.1em;margin:0}
+#hint,#miss{color:var(--dim);margin:0;max-width:40ch}
+#chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:900px}
+#chips button{background:none;border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-height:44px;color:var(--dim)}
+#stage{display:grid;grid-template-rows:1fr auto auto;gap:12px;padding:12px 16px;background:var(--deep);animation:fade .5s ease}
+@keyframes fade{from{opacity:0}}
+#big{width:100%;height:100%;max-height:64svh;object-fit:contain}
+#bigword{font-size:clamp(32px,8vw,52px);font-weight:800;line-height:1.05;margin:0;text-align:center}
+#bigword small{display:block;font-size:14px;font-weight:400;color:var(--dim);margin-top:4px}
+#thumbs{display:flex;gap:8px;justify-content:center;overflow-x:auto}
+#thumbs button{flex:none;border:2px solid transparent;padding:0;background:none;border-radius:6px;overflow:hidden}
+#thumbs button[aria-pressed=true]{border-color:var(--red)}
+#thumbs img{width:64px;height:64px;object-fit:cover;display:block}
+#close{justify-self:center;background:none;border:1px solid var(--line);border-radius:999px;min-height:44px;padding:0 18px}
+#qf{display:flex;gap:8px;padding:12px 16px calc(var(--bot) + 12px);border-top:1px solid var(--line)}
+#qf input{flex:1;background:var(--deep);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:16px}
+#qf button{background:var(--paper);color:var(--deep);border:0;border-radius:10px;padding:0 18px;font-weight:600;min-height:44px}
+</style>
+<section id="sergi" class="hide">
+  <div>
+    <div id="idle">
+      <button id="listen" type="button" aria-pressed="false">Dinle</button>
+      <p id="live"></p>
+      <p id="hint">Bir kelime söyleyin. O kelimeyle çekilmiş fotoğraf ekrana gelir.</p>
+      <p id="miss"></p>
+      <div id="chips"></div>
+    </div>
+    <div id="stage" class="hide">
+      <img id="big" alt="">
+      <p id="bigword"></p>
+      <div id="thumbs"></div>
+      <button id="close" type="button">Kapat</button>
+    </div>
+  </div>
+  <form id="qf">
+    <input id="q" type="search" placeholder="ya da yazın" autocomplete="off" aria-label="Kelimeyle ara">
+    <button type="submit">Göster</button>
+  </form>
+</section>
+
+<style>
+#arsiv{padding:calc(var(--top) + 76px) 16px calc(var(--bot) + 40px);max-width:1100px;margin:0 auto}
+#arsiv h2{font-size:clamp(32px,8vw,44px);line-height:1.05;margin:0 0 6px}
+#arsiv .lead{color:var(--dim);margin:0 0 20px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.card{background:var(--deep);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:grid}
+.card img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.card p{margin:8px 10px 0;font-weight:600}
+.card time{margin:0 10px;color:var(--dim);font-size:13px}
+.card div{display:flex;gap:6px;padding:8px 10px 10px}
+.card button{flex:1;background:none;border:1px solid var(--line);border-radius:8px;min-height:40px;color:var(--dim);font-size:14px}
+.card button.sure{border-color:var(--red);color:var(--paper)}
+</style>
+<section id="arsiv" class="hide">
+  <h2>Arşiv</h2>
+  <p class="lead" id="count"></p>
+  <div id="list"></div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/piexifjs@1.0.6/piexif.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const when = ms => new Date(ms).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+
+/* ---------- storage (IndexedDB, on this phone) ---------- */
+let idb = null;
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('soyle-cek', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('photos', { keyPath: 'id' });
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+const tx = (mode, fn) => new Promise((res, rej) => {
+  const t = idb.transaction('photos', mode); const s = t.objectStore('photos');
+  const out = fn(s); t.oncomplete = () => res(out?.result); t.onerror = () => rej(t.error);
+});
+let items = [];
+const urls = new Map();
+const url = it => { if (!urls.has(it.id)) urls.set(it.id, URL.createObjectURL(it.blob)); return urls.get(it.id); };
+async function load() {
+  items = (await tx('readonly', s => s.getAll()) || []).sort((a, b) => b.createdAt - a.createdAt);
+  render();
+}
+
+/* ---------- views ---------- */
+let view = 'cek';
+document.querySelector('nav').onclick = e => {
+  const b = e.target.closest('button[data-v]'); if (!b) return;
+  view = b.dataset.v;
+  document.querySelectorAll('nav button').forEach(x => x.toggleAttribute('aria-current', x === b));
+  b.setAttribute('aria-current', 'page');
+  for (const v of ['cek', 'sergi', 'arsiv']) $(v).classList.toggle('hide', v !== view);
+  pending = null;
+  $('said').textContent = ''; $('live').textContent = '';
+  if (view === 'arsiv') stopRec(); else uiRec();
+};
+
+/* ---------- matching ---------- */
+const STOP = new Set('bir ve ile bu şu o da de ki mi mı göster göstersene bana beni benim fotoğraf fotoğrafı fotoğrafını fotoğrafları fotoğrafım resim resmi resmini bul aç getir hani şey şimdi lütfen'.split(' '));
+const tok = s => (s || '').toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(w => w.length > 1 && !STOP.has(w));
+const near = (a, b) => {
+  if (a === b) return true;
+  if (a.length < 4 || b.length < 4) return false;
+  const p = Math.min(5, a.length, b.length);
+  return a.slice(0, p) === b.slice(0, p);
+};
+function find(text) {
+  const q = tok(text); if (!q.length) return [];
+  return items.map(it => { const w = tok(it.words); return [q.filter(t => w.some(x => near(t, x))).length, it]; })
+    .filter(x => x[0] > 0).sort((a, b) => b[0] - a[0] || b[1].createdAt - a[1].createdAt).map(x => x[1]);
+}
+
+/* ---------- camera ---------- */
+let stream = null, facing = 'environment';
+async function startCam() {
+  stream?.getTracks().forEach(t => t.stop());
+  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+  $('cam').srcObject = stream;
+  await $('cam').play().catch(() => {});
+}
+$('flip').onclick = () => { facing = facing === 'environment' ? 'user' : 'environment'; startCam().catch(() => {}); };
+
+function grab() {
+  const v = $('cam'); if (!v.videoWidth) return null;
+  const c = document.createElement('canvas');
+  const s = Math.min(1, 1920 / Math.max(v.videoWidth, v.videoHeight));
+  c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s);
+  const g = c.getContext('2d');
+  if (facing === 'user') { g.translate(c.width, 0); g.scale(-1, 1); }
+  g.drawImage(v, 0, 0, c.width, c.height);
+  const f = $('flash'); f.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on')));
+  return c;
+}
+
+/* write the words into the JPEG itself (EXIF) */
+function utf8bin(s) { return Array.from(new TextEncoder().encode(s), b => String.fromCharCode(b)).join(''); }
+function ucs2bytes(s) { const a = []; for (const ch of s + '\0') { const c = ch.charCodeAt(0); a.push(c & 255, c >> 8); } return a; }
+function withWords(dataURL, words, date) {
+  if (!window.piexif) return dataURL;
+  try {
+    const d = new Date(date), p = n => String(n).padStart(2, '0');
+    const stamp = `${d.getFullYear()}:${p(d.getMonth() + 1)}:${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    const exif = { '0th': {}, 'Exif': {} };
+    exif['0th'][piexif.ImageIFD.ImageDescription] = utf8bin(words);
+    exif['0th'][piexif.ImageIFD.XPComment] = ucs2bytes(words);
+    exif['0th'][piexif.ImageIFD.XPKeywords] = ucs2bytes(tok(words).join('; '));
+    exif['0th'][piexif.ImageIFD.Software] = 'Soyle, cek';
+    exif['Exif'][piexif.ExifIFD.DateTimeOriginal] = stamp;
+    exif['Exif'][piexif.ExifIFD.UserComment] = 'UNICODE\0' + Array.from(words, ch => { const c = ch.charCodeAt(0); return String.fromCharCode(c >> 8, c & 255); }).join('');
+    return piexif.insert(piexif.dump(exif), dataURL);
+  } catch (e) { return dataURL; }
+}
+function toBlob(dataURL) {
+  const b = atob(dataURL.split(',')[1]); const a = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
+  return new Blob([a], { type: 'image/jpeg' });
+}
+
+let pending = null, lastShot = 0, pendTimer = null, lastText = '';
+async function finish(text) {
+  clearTimeout(pendTimer);
+  const p = pending; pending = null; lastShot = Date.now();
+  if (!p) return;
+  const words = text.trim();
+  if (!words) return;
+  const blob = toBlob(withWords(p.canvas.toDataURL('image/jpeg', 0.9), words, p.t));
+  const it = { id: p.t.toString(36) + Math.random().toString(36).slice(2, 6), words, createdAt: p.t, blob };
+  try { await tx('readwrite', s => s.put(it)); } catch (e) { $('said').textContent = 'Kaydedilemedi'; return; }
+  items.unshift(it); render();
+  $('last').classList.remove('ghost');
+  $('last').querySelector('img').src = url(it);
+  $('last').querySelector('span').textContent = words;
+}
+$('last').onclick = () => { if (items[0]) { switchTo('sergi'); results = [items[0]]; present(items[0]); } };
+
+/* ---------- speech ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, want = false;
+function uiRec() {
+  for (const id of ['go', 'listen']) {
+    $(id).classList.toggle('on', want); $(id).setAttribute('aria-pressed', want);
+    $(id).textContent = want ? 'Dinliyor' : 'Dinle';
+  }
+}
+function startRec() {
+  if (!SR) { $('said').textContent = 'Bu tarayıcı konuşmayı tanımıyor'; $('hint').textContent = 'Bu tarayıcı konuşmayı tanımıyor. Aşağıya yazarak arayın.'; return; }
+  want = true; uiRec();
+  rec = new SR(); rec.lang = 'tr-TR'; rec.continuous = true; rec.interimResults = true;
+  rec.onresult = e => {
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i], t = (r[0]?.transcript || '').trim();
+      if (t) heard(t, r.isFinal);
+    }
+  };
+  rec.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { want = false; uiRec(); $('err').textContent = 'Mikrofon izni verilmedi. Ayarlar > Safari > Mikrofon\'dan izin verin.'; }
+  };
+  rec.onend = () => {
+    if (pending && lastText) finish(lastText);
+    if (want) setTimeout(() => { try { rec.start(); } catch (e) { want = false; uiRec(); } }, 200);
+    else uiRec();
+  };
+  try { rec.start(); } catch (e) {}
+}
+function stopRec() { want = false; uiRec(); try { rec?.stop(); } catch (e) {} }
+$('go').onclick = () => want ? stopRec() : startRec();
+$('listen').onclick = () => want ? stopRec() : startRec();
+
+function heard(text, final) {
+  lastText = text;
+  if (view === 'cek') {
+    // the photo is taken the moment speech begins; the words follow
+    if (!pending && Date.now() - lastShot > 1200) {
+      const c = grab();
+      if (c) { pending = { canvas: c, t: Date.now() }; clearTimeout(pendTimer); pendTimer = setTimeout(() => finish(lastText), 6000); }
+    }
+    $('said').textContent = text;
+    if (final) { finish(text); setTimeout(() => { if (!pending) $('said').textContent = ''; }, 1800); }
+  } else if (view === 'sergi') {
+    $('live').textContent = text;
+    search(text, final);
+  }
+}
+
+$('start').onclick = async () => {
+  $('err').textContent = '';
+  try {
+    await startCam();
+    $('intro').classList.add('hide');
+    startRec();
+  } catch (e) {
+    $('err').textContent = location.protocol !== 'https:' && location.hostname !== 'localhost'
+      ? 'Kamera yalnızca https adresinde açılır.'
+      : 'Kamera açılamadı. Ayarlar > Safari > Kamera\'dan izin verin.';
+  }
+};
+
+/* ---------- sergi ---------- */
+let shownId = null, results = [];
+function switchTo(v) { document.querySelector(`nav button[data-v="${v}"]`).click(); }
+function present(it) {
+  shownId = it.id;
+  $('big').src = url(it); $('big').alt = it.words;
+  $('bigword').innerHTML = esc(it.words) + '<small>' + esc(when(it.createdAt)) + '</small>';
+  $('thumbs').innerHTML = results.length > 1 ? results.slice(0, 12).map(r =>
+    `<button type="button" data-id="${esc(r.id)}" aria-pressed="${r.id === it.id}"><img src="${url(r)}" alt="${esc(r.words)}"></button>`).join('') : '';
+  $('stage').classList.remove('hide'); $('idle').classList.add('hide');
+}
+function search(text, final) {
+  const r = find(text);
+  if (r.length) { $('miss').textContent = ''; if (r[0].id !== shownId) { results = r; present(r[0]); } }
+  else if (final && tok(text).length) $('miss').textContent = `"${text}" ile çekilmiş bir fotoğraf yok.`;
+}
+function closeStage() { shownId = null; results = []; $('stage').classList.add('hide'); $('idle').classList.remove('hide'); }
+$('close').onclick = closeStage;
+$('thumbs').onclick = e => { const b = e.target.closest('button[data-id]'); const it = b && results.find(r => r.id === b.dataset.id); if (it) present(it); };
+$('qf').onsubmit = e => { e.preventDefault(); const v = $('q').value.trim(); if (!v) return; $('live').textContent = v; shownId = null; search(v, true); };
+$('chips').onclick = e => { const b = e.target.closest('button[data-w]'); if (!b) return; $('live').textContent = b.dataset.w; shownId = null; search(b.dataset.w, true); };
+
+/* ---------- arşiv ---------- */
+function render() {
+  $('count').textContent = items.length ? `${items.length} fotoğraf · bu telefonda saklanıyor` : 'Henüz fotoğraf yok. Çek ekranında bir kelime söyleyin.';
+  const words = [...new Set(items.flatMap(it => tok(it.words)))].slice(0, 40);
+  $('chips').innerHTML = words.map(w => `<button type="button" data-w="${esc(w)}">${esc(w)}</button>`).join('');
+  $('list').innerHTML = items.map(it => `
+    <article class="card" data-id="${esc(it.id)}">
+      <img src="${url(it)}" alt="${esc(it.words)}" loading="lazy">
+      <p>${esc(it.words)}</p>
+      <time>${esc(when(it.createdAt))}</time>
+      <div><button type="button" data-save>Kaydet</button><button type="button" data-del>Sil</button></div>
+    </article>`).join('');
+}
+const fname = it => (tok(it.words).join('-') || 'foto').replace(/[^\p{L}\p{N}-]/gu, '').slice(0, 40) + '.jpg';
+$('list').onclick = async e => {
+  const card = e.target.closest('.card'); if (!card) return;
+  const it = items.find(i => i.id === card.dataset.id); if (!it) return;
+  if (e.target.closest('[data-save]')) {
+    const file = new File([it.blob], fname(it), { type: 'image/jpeg' });
+    if (navigator.canShare?.({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); }
+    else { const a = document.createElement('a'); a.href = url(it); a.download = file.name; a.click(); }
+  }
+  const d = e.target.closest('[data-del]');
+  if (d) {
+    if (!d.classList.contains('sure')) { d.classList.add('sure'); d.textContent = 'Emin misiniz?'; return; }
+    await tx('readwrite', s => s.delete(it.id)).catch(() => {});
+    URL.revokeObjectURL(urls.get(it.id)); urls.delete(it.id);
+    items = items.filter(i => i.id !== it.id); render();
+    if (shownId === it.id) closeStage();
+  }
+};
+
+/* ---------- boot ---------- */
+openDB().then(d => { idb = d; return load(); }).catch(() => { $('count').textContent = 'Bu tarayıcıda kayıt yapılamıyor.'; });
+navigator.storage?.persist?.().catch(() => {});
+}
+</script>
+</body>
+</html>

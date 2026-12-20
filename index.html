@@ -56,11 +56,21 @@ nav button[aria-current=page]{background:var(--paper);color:var(--deep);font-wei
 #intro p{color:var(--dim);margin:0 auto;max-width:34ch}
 #start{justify-self:center;margin-top:10px;min-height:56px;padding:0 28px;border-radius:999px;border:0;background:var(--red);font-weight:800;font-size:18px}
 #err{color:var(--paper)!important}
+#st{position:absolute;left:12px;right:12px;top:calc(var(--top) + 66px);margin:0;text-align:center;font-size:14px;color:var(--paper);text-shadow:0 1px 8px #000}
+#manual{position:absolute;left:0;right:0;bottom:calc(var(--bot) + 140px);display:flex;gap:8px;padding:0 16px}
+#mw{flex:1;background:rgba(0,0,0,.6);border:1px solid var(--paper);border-radius:10px;padding:12px;font-size:16px}
+#mok{background:var(--red);border:0;border-radius:10px;padding:0 18px;font-weight:800;min-height:48px}
 </style>
 <section id="cek">
   <video id="cam" playsinline muted autoplay></video>
   <div id="flash"></div>
+  <button id="snap" type="button" aria-label="Elle çek" style="position:absolute;left:0;right:0;top:120px;bottom:200px;background:none;border:0"></button>
+  <p id="st" role="status"></p>
   <p id="said"></p>
+  <form id="manual" class="hide">
+    <input id="mw" type="text" placeholder="kelimeyi yazın ya da söyleyin" autocomplete="off" aria-label="Fotoğrafın kelimesi">
+    <button id="mok" type="submit">Kaydet</button>
+  </form>
   <div id="bar">
     <button id="last" type="button" class="ghost" aria-label="Son fotoğraf"><img alt=""><span></span></button>
     <button id="go" type="button" aria-pressed="false">Dinle</button>
@@ -161,11 +171,13 @@ const tx = (mode, fn) => new Promise((res, rej) => {
 });
 let items = [];
 const urls = new Map();
-const url = it => { if (!urls.has(it.id)) urls.set(it.id, URL.createObjectURL(it.blob)); return urls.get(it.id); };
+const blobOf = it => it.blob || (it.blob = new Blob([it.data], { type: 'image/jpeg' }));
+const url = it => { if (!urls.has(it.id)) urls.set(it.id, URL.createObjectURL(blobOf(it))); return urls.get(it.id); };
 async function load() {
   items = (await tx('readonly', s => s.getAll()) || []).sort((a, b) => b.createdAt - a.createdAt);
   render();
 }
+const st = m => { $('st').textContent = m || ''; };
 
 /* ---------- views ---------- */
 let view = 'cek';
@@ -175,7 +187,7 @@ document.querySelector('nav').onclick = e => {
   document.querySelectorAll('nav button').forEach(x => x.toggleAttribute('aria-current', x === b));
   b.setAttribute('aria-current', 'page');
   for (const v of ['cek', 'sergi', 'arsiv']) $(v).classList.toggle('hide', v !== view);
-  pending = null;
+  pending = null; $('manual').classList.add('hide');
   $('said').textContent = ''; $('live').textContent = '';
   if (view === 'arsiv') stopRec(); else uiRec();
 };
@@ -241,21 +253,38 @@ function toBlob(dataURL) {
   return new Blob([a], { type: 'image/jpeg' });
 }
 
-let pending = null, lastShot = 0, pendTimer = null, lastText = '';
+let pending = null, lastShot = 0, pendTimer = null, quietTimer = null, lastText = '';
 async function finish(text) {
-  clearTimeout(pendTimer);
+  clearTimeout(pendTimer); clearTimeout(quietTimer);
   const p = pending; pending = null; lastShot = Date.now();
+  $('manual').classList.add('hide');
   if (!p) return;
-  const words = text.trim();
-  if (!words) return;
-  const blob = toBlob(withWords(p.canvas.toDataURL('image/jpeg', 0.9), words, p.t));
-  const it = { id: p.t.toString(36) + Math.random().toString(36).slice(2, 6), words, createdAt: p.t, blob };
-  try { await tx('readwrite', s => s.put(it)); } catch (e) { $('said').textContent = 'Kaydedilemedi'; return; }
+  const words = (text || '').trim();
+  if (!words) { st('Kelime duyulmadı, fotoğraf kaydedilmedi.'); return; }
+  let it;
+  try {
+    const blob = toBlob(withWords(p.canvas.toDataURL('image/jpeg', 0.9), words, p.t));
+    const data = await blob.arrayBuffer();
+    it = { id: p.t.toString(36) + Math.random().toString(36).slice(2, 6), words, createdAt: p.t, data };
+    await tx('readwrite', s => s.put(it));
+    it.blob = blob;
+  } catch (e) { st('Kaydedilemedi: ' + (e?.name || e?.message || e)); return; }
+  st(`Kaydedildi: "${words}"`);
   items.unshift(it); render();
   $('last').classList.remove('ghost');
   $('last').querySelector('img').src = url(it);
   $('last').querySelector('span').textContent = words;
 }
+$('snap').onclick = () => {
+  if (pending) return;
+  const c = grab(); if (!c) { st('Kamera görüntüsü yok.'); return; }
+  pending = { canvas: c, t: Date.now(), manual: true };
+  $('mw').value = '';
+  $('manual').classList.remove('hide');
+  $('mw').focus();
+  st('Fotoğraf çekildi. Kelimeyi söyleyin ya da yazın, sonra Kaydet.');
+};
+$('manual').onsubmit = e => { e.preventDefault(); finish($('mw').value); };
 $('last').onclick = () => { if (items[0]) { switchTo('sergi'); results = [items[0]]; present(items[0]); } };
 
 /* ---------- speech ---------- */
@@ -268,9 +297,10 @@ function uiRec() {
   }
 }
 function startRec() {
-  if (!SR) { $('said').textContent = 'Bu tarayıcı konuşmayı tanımıyor'; $('hint').textContent = 'Bu tarayıcı konuşmayı tanımıyor. Aşağıya yazarak arayın.'; return; }
+  if (!SR) { st('Bu tarayıcı konuşmayı tanımıyor. Ekrana dokunup elle çekin ya da Safari\'de açın.'); $('hint').textContent = 'Bu tarayıcı konuşmayı tanımıyor. Aşağıya yazarak arayın.'; return; }
   want = true; uiRec();
   rec = new SR(); rec.lang = 'tr-TR'; rec.continuous = true; rec.interimResults = true;
+  rec.onstart = () => st('Dinliyor. Bir kelime söyleyin ya da ekrana dokunup elle çekin.');
   rec.onresult = e => {
     for (let i = e.resultIndex; i < e.results.length; i++) {
       const r = e.results[i], t = (r[0]?.transcript || '').trim();
@@ -278,14 +308,22 @@ function startRec() {
     }
   };
   rec.onerror = e => {
-    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { want = false; uiRec(); $('err').textContent = 'Mikrofon izni verilmedi. Ayarlar > Safari > Mikrofon\'dan izin verin.'; }
+    const m = {
+      'not-allowed': 'Mikrofon izni yok. Ayarlar > Safari > Mikrofon\'dan izin verin.',
+      'service-not-allowed': 'Konuşma tanıma kapalı. Ayarlar > Genel > Klavye > Dikte\'yi açın. Bu arada ekrana dokunup elle çekebilirsiniz.',
+      'network': 'Konuşma tanıma için internet gerekiyor.',
+      'audio-capture': 'Mikrofon kullanılamıyor.',
+      'no-speech': ''
+    }[e.error];
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') { want = false; uiRec(); }
+    if (m !== '') st(m || ('Konuşma tanıma hatası: ' + e.error));
   };
   rec.onend = () => {
-    if (pending && lastText) finish(lastText);
+    if (pending && !pending.manual && lastText) finish(lastText);
     if (want) setTimeout(() => { try { rec.start(); } catch (e) { want = false; uiRec(); } }, 200);
     else uiRec();
   };
-  try { rec.start(); } catch (e) {}
+  try { rec.start(); } catch (e) { st('Dinleme başlatılamadı: ' + (e?.message || e)); }
 }
 function stopRec() { want = false; uiRec(); try { rec?.stop(); } catch (e) {} }
 $('go').onclick = () => want ? stopRec() : startRec();
@@ -294,12 +332,17 @@ $('listen').onclick = () => want ? stopRec() : startRec();
 function heard(text, final) {
   lastText = text;
   if (view === 'cek') {
+    if (pending?.manual) { $('mw').value = text; return; }
     // the photo is taken the moment speech begins; the words follow
     if (!pending && Date.now() - lastShot > 1200) {
       const c = grab();
       if (c) { pending = { canvas: c, t: Date.now() }; clearTimeout(pendTimer); pendTimer = setTimeout(() => finish(lastText), 6000); }
+      else st('Kamera görüntüsü yok.');
     }
     $('said').textContent = text;
+    // iPhone often never marks a phrase final: save after a short pause
+    clearTimeout(quietTimer);
+    if (pending) quietTimer = setTimeout(() => finish(lastText), 1500);
     if (final) { finish(text); setTimeout(() => { if (!pending) $('said').textContent = ''; }, 1800); }
   } else if (view === 'sergi') {
     $('live').textContent = text;
@@ -360,7 +403,7 @@ $('list').onclick = async e => {
   const card = e.target.closest('.card'); if (!card) return;
   const it = items.find(i => i.id === card.dataset.id); if (!it) return;
   if (e.target.closest('[data-save]')) {
-    const file = new File([it.blob], fname(it), { type: 'image/jpeg' });
+    const file = new File([blobOf(it)], fname(it), { type: 'image/jpeg' });
     if (navigator.canShare?.({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); }
     else { const a = document.createElement('a'); a.href = url(it); a.download = file.name; a.click(); }
   }

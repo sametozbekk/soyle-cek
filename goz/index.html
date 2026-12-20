@@ -211,14 +211,16 @@ async function loadDetector() {
     const V = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
     const { FaceDetector, FilesetResolver } = await import(V + '/vision_bundle.mjs');
     const fs = await FilesetResolver.forVisionTasks(V + '/wasm');
-    detector = await FaceDetector.createFromOptions(fs, {
-      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite', delegate: 'GPU' },
+    const opts = delegate => ({
+      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite', delegate },
       runningMode: 'IMAGE', minDetectionConfidence: S.conf / 100
     });
+    try { detector = await FaceDetector.createFromOptions(fs, opts('GPU')); }
+    catch (e) { detector = await FaceDetector.createFromOptions(fs, opts('CPU')); }   // no graphics card: use the processor
     $('info').textContent = 'Yüz algılama hazır. Hiçbir görüntü kaydedilmez, yalnızca yüzler sayılır.';
     return true;
   } catch (e) {
-    $('info').textContent = 'Yüz algılama yüklenemedi (internet?). Boşluk tuşuyla deneme yapabilirsiniz.';
+    $('info').textContent = 'Yüz algılama yüklenemedi: ' + (e?.message || e) + '. Boşluk tuşuyla deneme yapabilirsiniz.';
     return false;
   }
 }
